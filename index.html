@@ -29,6 +29,14 @@ button[disabled]{box-shadow:none}.side{min-width:0}.stats strong{white-space:now
 @media(max-width:870px){.stats>div:nth-child(3){display:none}}
 @media(max-width:780px){.camera{padding:5px 8px}.viewbar button{padding-inline:6px}.zoom{flex:none}.side{scrollbar-width:thin}.bar{padding:0 10px}.stats{padding:5px 0;gap:18px}#review{font-size:11px;padding:6px 9px;min-height:30px}#review svg{display:none}}
 @media(max-width:380px){header{padding-inline:6px}.tools .icon{width:26px}.brand.row{gap:3px}.palette{padding:6px}.palette .swatch:nth-child(n+4){display:none}.stats strong{font-size:11px}.stats{gap:9px}.stats>div:nth-child(2){display:none}}
+
+.device{display:flex;align-items:center;gap:6px;margin:12px 0 0}.device select{font-size:13px;font-weight:550;margin:0;height:35px;padding:4px 5px;flex:1;background:#f7f8f6}.device button{font-size:12px;font-weight:550;min-height:34px;background:#edf3ee;color:#2e5846;padding:6px 8px}
+.device button:hover{background:#dce7df}.device label{font-size:12px;color:#494f4c}
+.bednotice{width:100%;border-radius:0;color:#873715;background:#fff0e4;font-size:13px;white-space:normal;text-align:left;justify-content:flex-start;line-height:1.35;padding:9px 16px}
+.bednotice:hover{background:#ffdfca}.bednotice.place{color:#405a4f;background:#e4f2e8}
+.plateview{display:flex;align-items:center;gap:16px;margin:10px 0;font-size:13px;line-height:1.65}.plateview svg{width:40%;height:auto}.plateview+.note{margin:8px 0 12px}
+#review.blocked{background:#ffe5d9;color:#992c0b}.device select:disabled{opacity:.7}.panel .device+select{margin-top:8px}.panel .tabs{margin-top:12px}
+@media(max-width:780px){.bednotice{font-size:12px;padding:5px 10px}.device{margin-top:8px}.device select{font-size:13px}.panel .tabs{margin-top:8px}}
 </style>
 <body>
 <header>
@@ -37,16 +45,17 @@ button[disabled]{box-shadow:none}.side{min-width:0}.stats strong{white-space:now
  <div class="tools"><button class="icon" data-a="undo" title="Rückgängig (⌘/Strg + Z)"></button><button class="icon" data-a="redo" title="Wiederholen (⌘/Strg + Umschalt + Z)"></button><i class="sep"></i><button class="icon" data-a="open" title="Projekt öffnen"></button><button class="icon" data-a="save" title="Projekt speichern"></button><button class="primary" data-a="stl"><i data-i="download"></i><span>STL<span class="compact"> exportieren</span></span></button></div>
 </header>
 <main>
- <section class="side"><div class="panel" id="panel"></div><div class="scroll" id="fields"></div><div id="error" role="alert" hidden></div><div class="status between"><span id="state"></span><span>BoxCraft 1.1</span></div></section>
+ <section class="side"><div class="panel" id="panel"></div><div class="scroll" id="fields"></div><div id="error" role="alert" hidden></div><div class="status between"><span id="state"></span><span>BoxCraft 1.2</span></div></section>
  <section class="stage">
   <div class="space" id="space"><canvas id="model" tabindex="0" aria-label="3D-Modell. Mit Pfeiltasten drehen, mit Plus und Minus zoomen, mit 0 zurücksetzen."></canvas>
    <div class="floating top"><div class="viewbar" id="views"></div><button class="floatbox camera" data-a="studio" title="Bildstudio öffnen"><i data-i="camera"></i><span>Bild exportieren</span></button></div>
    <div class="floating bottom"><div class="palette" id="palette"></div><div class="row floatbox zoom"><button class="icon" data-a="minus" title="Verkleinern"></button><span id="zoom"></span><button class="icon" data-a="plus" title="Vergrößern"></button><i class="sep"></i><button class="icon" data-a="fit" title="Ansicht einpassen"></button></div></div>
   </div>
-  <div class="bar"><div class="stats" id="stats"></div><button id="review" data-a="review"></button></div>
+  <button class="bednotice" id="bednotice" data-a="review" aria-live="polite" hidden></button><div class="bar"><div class="stats" id="stats"></div><button id="review" data-a="review"></button></div>
  </section>
 </main>
 <div class="toast" id="toast" role="status"></div><input hidden type="file" id="load" accept=".json,application/json">
+<input type="file" id="loadMachine" accept=".json,.3mf" hidden>
 <script>/* fflate 0.8.2
 MIT License
 
@@ -416,7 +425,7 @@ const fmt=n=>String(Math.round(n*100)/100).replace('.',',');
 const names={wall:'Außenwand',divider:'Trennwand',bottom:'Bodenstärke',front:'Höhe vorne',back:'Höhe hinten',outer:'Außenecken',inner:'Fachecken',foot:'Bodenkante',pitch:'Musterabstand',relief:'Reliefhöhe'};
 function stl(m){
  const buf=new ArrayBuffer(84+m.faces.length*50),dv=new DataView(buf);
- new Uint8Array(buf).set(new TextEncoder().encode('BoxCraft 1.1 | mm'));dv.setUint32(80,m.faces.length,true);
+ new Uint8Array(buf).set(new TextEncoder().encode('BoxCraft 1.2 | mm'));dv.setUint32(80,m.faces.length,true);
  let i=84;
  function put(v){dv.setFloat32(i,v,true);i+=4}
  for(let f of m.faces){
@@ -472,29 +481,128 @@ function parseProject(str){
 }
 const serialize=s=>JSON.stringify({format:'BoxCraft',version:1,model:s},null,2);
 
+// Profile bounds from Bambu Studio 02.09.02.65, 0.4 mm machines.
+// Each rectangle is [left, front, right, rear] in plate coordinates.
+const corner=[0,0,18,28];
+const plates={
+ 'P1S':[256,256,250,corner],'P1P':[256,256,250,corner],'P2S':[256,256,256,[153,235,216,256]],
+ 'A1 mini':[180,180,180],'A1':[256,256,256],
+ 'X1 Carbon':[256,256,250,corner],'X1':[256,256,250,corner],'X1E':[256,256,250,corner],
+ 'H2S':[340,320,340,[172.3,302,232.5,320]],
+ 'H2D':[350,320,320,[145,310,256,320],25,325],
+ 'H2D Pro':[350,320,320,[145,310,256,320],25,325],
+ 'H2C':[330,320,320,[145,310,251,320],25,325],
+ 'X2D':[256,256,256,null,20.5,256],'P3C':[256,256,260],'A2L':[330,320,325],'H3C':[330,320,325]
+};
+const plateNames=Object.keys(plates),reserves=[0,1,2,3,4,5,8,10,12,15,20];
+const defaultDevice={name:'P1S',gap:3};
+function validDevice(p){return p&&plateNames.includes(p.name)&&reserves.includes(p.gap)}
+function readDevice(){
+ try{
+  const p=JSON.parse(localStorage.getItem('boxcraft.plate.v1'));
+  if(validDevice(p))return {name:p.name,gap:p.gap}
+ }catch{}
+ return {...defaultDevice}
+}
+let device=readDevice();
+function fitBed(dim,p=device){
+ if(!validDevice(p)||dim.length!==3||!dim.every(n=>Number.isFinite(n)&&n>0))throw Error('Druckmaße ungültig.');
+ const [W,D,H,zone,L=0,R=W]=plates[p.name],g=p.gap;
+ // For one rectangular exclusion all usable positions lie in one of four strips.
+ const rects=zone?[[L,0,zone[0],D],[zone[2],0,R,D],[L,0,R,zone[1]],[L,zone[3],R,D]]:[[L,0,R,D]];
+ const spaces=rects.map(([x,y,u,v])=>({x:x+g,y:y+g,w:u-x-2*g,d:v-y-2*g})).filter(a=>a.w>0&&a.d>0);
+ const eps=1e-7;
+ const options=[];
+ for(let turn of [false,true]){
+  const [w,d]=turn?[dim[1],dim[0]]:dim;
+  for(let area of spaces){
+   const dx=max(0,w-area.w),dy=max(0,d-area.d),dz=max(0,dim[2]-H);
+   const x=clamp((W-w)/2,area.x,area.x+area.w-w),y=clamp((D-d)/2,area.y,area.y+area.d-d);
+   const shifted=abs(2*x+w-W)>eps||abs(2*y+d-D)>eps;
+   options.push({turn,w,d,x,y,dx,dy,dz,area,shifted,ok:max(dx,dy,dz)<=eps,
+    cost:dx+dy+dz,offset:hypot(2*x+w-W,2*y+d-D)})
+  }
+ }
+ options.sort((a,b)=>a.cost-b.cost||a.turn-b.turn||a.offset-b.offset);
+ return {...options[0],W,D,H,zone,L,R,spaces,g,name:p.name}
+}
+function fitMessage(f){
+ if(!f.ok){
+  const excess=(f.turn?[f.dy,f.dx,f.dz]:[f.dx,f.dy,f.dz]).map((v,i)=>v>1e-7?['Breite','Tiefe','Höhe'][i]+' um '+fmt(ceil((v-1e-7)*100)/100)+' mm':'').filter(Boolean);
+  return f.name+' · Zu groß. '+excess.join(', ')+' reduzieren'+(f.turn?', dann um 90° drehen':'')+'. STL und ZIP gesperrt.'
+ }
+ const todo=[];
+ if(f.turn)todo.push('um 90° drehen');
+ if(f.shifted)todo.push('vorne links am Modell X '+fmt(f.x)+' / Y '+fmt(f.y)+' mm einstellen');
+ return todo.length?f.name+' · Im Slicer '+todo.join(' und ')+'.':f.name+' · Modell passt mittig auf die Platte.'
+}
+function bedPreview(f){
+ const {W,D,H,L,R,zone,g,spaces}=f;
+ const rect=(x,y,w,d,fill,stroke='none')=>'<rect x="'+x+'" y="'+(D-y-d)+'" width="'+w+'" height="'+d+'" rx="1" fill="'+fill+'" stroke="'+stroke+'" stroke-width="1.5"/>';
+ let layers=rect(0,0,W,D,'#f1f3f1','#9aa79e');
+ if(L)layers+=rect(0,0,L,D,'#c7cecb');
+ if(R<W)layers+=rect(R,0,W-R,D,'#c7cecb');
+ if(zone)layers+=rect(zone[0],zone[1],zone[2]-zone[0],zone[3]-zone[1],'#d66c4e');
+ for(const a of spaces)layers+=rect(a.x,a.y,a.w,a.d,'none','#799383');
+ const shownW=min(f.w,W),shownD=min(f.d,D);
+ layers+=rect(f.ok?f.x:(W-shownW)/2,f.ok?f.y:(D-shownD)/2,shownW,shownD,f.ok?'#85bb9caa':'#df7e6066',f.ok?'#397559':'#ba421c');
+ return '<div class="plateview"><svg aria-label="Druckplatte von oben, vorne unten" viewBox="-3 -3 '+(W+6)+' '+(D+6)+'">'+layers+'</svg><div><b>'+f.name+'</b><br>Platte '+W+' × '+D+' mm<br>Höhe bis '+H+' mm<br>Rand '+g+' mm je Seite</div></div>'+
+ '<p class="note '+(f.ok?'good':'warn')+'">'+fitMessage(f)+'</p>'+
+ '<p class="sub">Nutzbare Rechtecke mit Rand<br><b>'+spaces.map(a=>fmt(a.w)+' × '+fmt(a.d)+' mm').join(' oder ')+'</b></p>'+
+ '<p class="sub">'+(zone?'Rot markiert den ausgesparten Bereich von '+fmt(zone[2]-zone[0])+' × '+fmt(zone[3]-zone[1])+' mm. ':'')+(L?'Grau liegt außerhalb der gemeinsamen Düsenfläche. ':'')+'Geprüft wird das Außenmaß mit Relief bei 0° und 90°. Für Brim und weitere Objekte Platz einplanen.</p>'
+}
+function printerSelect(){
+ return '<div class="device"><label for="machine">Drucker</label><select aria-label="Welchen Drucker nutzt du?" id="machine">'+plateNames.map(n=>'<option '+(device.name===n?'selected':'')+' value="'+n+'">Bambu Lab '+n+'</option>').join('')+'</select><button data-a="review" title="Druckplatte und Rand einstellen">'+plates[device.name].slice(0,2).join(' × ')+' mm</button></div>'
+}
+function setDevice(p){
+ if(!validDevice(p))return;
+ device={name:p.name,gap:p.gap};
+ try{localStorage.setItem('boxcraft.plate.v1',JSON.stringify(device))}catch{notice('Druckerwahl gilt nur bis zum Schließen.')}
+ show()
+}
+// Read only the machine identifier from a local slicer profile. Never retain the file.
+function profileName(json){
+ const raw=JSON.parse(json);
+ for(let field of [raw.printer_model,raw.printer_settings_id,raw.inherits,raw.name]){
+  if(typeof field!=='string')continue;
+  const n=field.trim().replace(/^Bambu Lab /i,'').replace(/ \d+(?:\.\d+)? nozzle.*$/i,'');
+  const match=plateNames.find(k=>n.toLowerCase()===k.toLowerCase());
+  if(match)return match;
+ }
+ throw Error('Kein bekanntes Bambu-Modell.');
+}
+async function readProfile(file){
+ if(!file||file.size>40*1024*1024)throw Error('Datei zu groß.');
+ if(/\.json$/i.test(file.name)&&file.size<=1048576)return profileName(await file.text());
+ if(!/\.3mf$/i.test(file.name))throw Error('Ungültiger Dateityp.');
+ const target='Metadata/project_settings.config';
+ const entries=fflate.unzipSync(new Uint8Array(await file.arrayBuffer()),{filter:e=>e.name===target&&e.originalSize>0&&e.originalSize<=1048576});
+ if(!entries[target])throw Error('Druckprofil fehlt.');
+ return profileName(fflate.strFromU8(entries[target]))
+}
+
 const tips=[.2,.4,.6,.8],layers=[.08,.12,.16,.2,.24,.28,.32,.4];
 const allowedLayers=tip=>layers.filter(v=>v<=tip*.8+1e-8);
 function report(){
- const [w,d,h]=m.dimensions,critical=max(m.worst,m.baseWorst),warnings=[];
- const fits=(x,y)=>x<=256&&y<=256&&(x<=238||y<=228);
- if(h>250||!fits(w,d)&&!fits(d,w))warnings.push('Außerhalb des geprüften P1S-Bereichs. Abmessungen oder Ausrichtung im Slicer prüfen.');
- else if(!fits(w,d))warnings.push('Für die geprüfte P1S-Fläche um 90° drehen und im Slicer platzieren.');
- else if(w>220&&d>200||w>247||d>247||h>245)warnings.push('Wenig Reserve auf dem P1S. Sperrbereich, Rand und Druckhöhe im Slicer prüfen.');
+ const critical=max(m.worst,m.baseWorst),warnings=[],fit=fitBed(m.dimensions);
+ if(fit.ok&&min(fit.area.w-fit.w,fit.area.d-fit.d,fit.H-m.dimensions[2])<2)warnings.push('Wenig Reserve. Platzierung und freie Höhe im Slicer prüfen.');
  if(critical>Math.atan(limit(s))*180/PI+.02)warnings.push('Steile Unterseiten. Druckoptimierung aktivieren oder die Kante verkleinern.');
  if(min(s.wall,s.divider)<2.1*s.tip)warnings.push('Schmale Wand für die gewählte Düse. Linienführung im Slicer prüfen.');
  if(s.bottom<4*s.layer)warnings.push('Der Boden ist dünner als vier gewählte Schichten.');
  if(m.restricted||s.pattern&&m.effective<s.relief-.04)warnings.push('Das Relief wurde für diese Maße begrenzt. Mehr Musterabstand oder eine kleinere Reliefhöhe wählen.');
  if(s.pattern&&s.pitch<6*s.tip)warnings.push('Feines Muster für die gewählte Düse. Details in der Schichtvorschau prüfen.');
- return {warnings,critical}
+ return {warnings,critical,fit}
 }
 function checkHTML(){
  let r=report(),opts=(arr,v)=>arr.map(x=>'<option value="'+x+'" '+(v===x?'selected':'')+'>'+fmt(x)+' mm</option>').join('');
- return '<h3>FDM-Druckprüfung</h3><p class="sub">Für den aufrechten Druck auf dem flachen Boden. Die Werte steuern die Geometrie und die Hinweise.</p>'+
+ return '<div class="between"><h3>Druckplatte</h3><button class="link" data-a="readMachine">Profil einlesen</button></div>'+
+ '<p class="sub">Druckermodell aus einer Bambu-Studio-Datei (.3mf oder .json) übernehmen. Die Datei bleibt lokal.</p>'+
+ '<label>Freier Rand je Seite<select id="gap">'+opts(reserves,device.gap)+'</select></label>'+bedPreview(r.fit)+
+ '<div class="line"></div><h3>FDM-Druckprüfung</h3><p class="sub">Düse und Schichthöhe steuern die Geometrie und die Hinweise.</p>'+
  '<div class="grid"><label>Düse<select id="tip">'+opts(tips,s.tip)+'</select></label><label>Schichthöhe<select id="layer">'+opts(allowedLayers(s.tip),s.layer)+'</select></label></div>'+
  '<div class="note">'+(s.classic?'Originalgeometrie aus Fachform. Der Wechsel passt die untere Rundung und das Relief an. Innenmaße bleiben erhalten.<button class="border full group" data-a="optimize">Druckoptimierung aktivieren</button>':'Die Bodenkante läuft unten in eine Fase aus. Für diese Kombination begrenzt BoxCraft den Überhang auf '+fmt(Math.atan(limit(s))*180/PI)+'° zur Senkrechten.')+'</div>'+
  '<div class="line"></div><h3>Am 3D-Modell gemessen</h3><div class="readings">'+[['Überhang am Boden',fmt(m.baseWorst)+'°'],['Überhang am Muster',fmt(m.worst)+'°'],['Maximales Relief',fmt(m.effective)+' mm'],['Volumen des Körpers',fmt(m.volume/1000)+' cm³']].map(([a,b])=>'<div class="between"><span>'+a+'</span><strong>'+b+'</strong></div>').join('')+'</div>'+
- '<div class="line"></div><h3>Bambu Lab P1S</h3><p class="sub">Geprüft wird das umschließende Rechteck bei 0° / 90° auf 256 × 256 mm mit 18 × 28 mm Sperrfläche und 250 mm Profilhöhe. Ohne Brim oder Reinigungsturm.</p>'+
- (r.warnings.length?r.warnings.map(x=>'<p class="note warn">'+x+'</p>').join(''):'<p class="note good">Keine Auffälligkeiten bei den geprüften Maßen und Winkeln.</p>')+
+ (r.warnings.length?r.warnings.map(x=>'<p class="note warn">'+x+'</p>').join(''):'<p class="note good">Wandstärken und Winkel unauffällig.</p>')+
  '<p class="note">Geometrische Vorprüfung. Kühlung, Material, Haftung, Naht und genaue Platzierung im Slicer prüfen. Die STL enthält keine Einstellungen für den Drucker.</p>'
 }
 
@@ -520,17 +628,34 @@ function showError(msg=''){
  invalid=!!msg;$('#error').hidden=!msg;
  $('#error').innerHTML=msg?'Letzter gültiger Stand bleibt erhalten. <button data-a="restore">Eingaben zurücksetzen</button>':'';
  if(msg)$('#error').prepend(document.createTextNode(msg+' '));
- for(let el of $$('[data-a="stl"],[data-a="save"],[data-a="png"],[data-a="pack"]'))el.disabled=invalid||busy;
+ syncExport()
+}
+function syncExport(){
+ const f=fitBed(m.dimensions);
+ for(const el of $$('[data-a="stl"],[data-a="save"],[data-a="png"],[data-a="pack"]')){
+  const locked=!f.ok&&['stl','pack'].includes(el.dataset.a);
+  el.disabled=invalid||busy||locked;
+  if(locked)el.title=fitMessage(f);else if(el.dataset.a!=='save')el.removeAttribute('title')
+ }
+ if($('#machine'))$('#machine').disabled=invalid||busy;
+ const alert=$('#bednotice');
+ alert.hidden=f.ok&&!f.turn&&!f.shifted;
+ alert.classList.toggle('place',f.ok);
+ alert.textContent=alert.hidden?'':fitMessage(f)+'  ›'
 }
 function updateStatus(){
  dirty=serialize(s)!==saved;
  $('[data-a="save"]').classList.toggle('unsaved',dirty);
- const {warnings}=report(),check=$('#review');
+ const {warnings,fit}=report(),check=$('#review');
+ syncExport();
  check.classList.toggle('caution',!!warnings.length);
  check.innerHTML='<i class="dot"></i>'+(warnings.length?(warnings.length===1?'1 Hinweis':warnings.length+' Hinweise'):'Druckcheck')+icon('down');
- check.title=warnings[0]||'Geometrie und Druckprofil prüfen';
+ check.classList.toggle('blocked',!fit.ok);
+ if(!fit.ok)check.textContent='Zu groß';
+ else if(fit.turn||fit.shifted)check.textContent='Platzierung';
+ check.title=(!fit.ok||fit.turn||fit.shifted)?fitMessage(fit):warnings[0]||'Geometrie und Druckprofil prüfen';
  const live=$('#reliefData');if(live)live.textContent='Relief bis '+fmt(m.effective)+' mm · Überhang '+fmt(m.worst)+'°';$('#state').innerHTML='<i class="dot" style="background:'+(dirty?'#d47534':'#639879')+'"></i>'+(dirty?'Ungespeicherte Änderungen':'Offline verfügbar');
- document.title=(dirty?'• ':'')+'BoxCraft – 3D-Organizer';
+ document.title=(dirty?'• ':'')+'BoxCraft 1.2 – 3D-Organizer';
  $('[data-a="undo"]').disabled=!past.length&&!invalid;$('[data-a="redo"]').disabled=!future.length;
  $('#stats').innerHTML=[['Außenmaße · B × T × H',m.dimensions.map(fmt).join(' × ')+' mm'],['Fächer',m.count],['Neigung',fmt(Math.atan((s.back-s.front)/m.D)*180/PI)+'°'],['Volumen',fmt(m.volume/1000)+' cm³']].map(([a,b])=>'<div><small>'+a+'</small><strong>'+b+'</strong></div>').join('')+'<p class="tip">'+icon('mouse')+'<span>Ziehen zum Drehen · Scrollen zum Zoomen</span></p>';
  let panelCount=$('#count');if(panelCount)panelCount.textContent=m.count+(m.count===1?' Fach':' Fächer');
@@ -606,7 +731,7 @@ function show(reset=false){
  const scroll=reset?0:editor.scrollTop,side=$('.side'),pos=reset?0:side.scrollTop;
  $('#nav').innerHTML=['Entwurf','Bildstudio','Drucktexte'].map((t,i)=>'<button data-a="page" data-id="'+i+'" class="'+(page===i?'on':'')+'">'+icon(['cube','camera','text'][i])+t+'</button>').join('');
  let ix=presets.findIndex(p=>serialize(p)===serialize(s));
- $('#panel').innerHTML='<div class="between"><h2>'+['Konfiguration','Bildstudio','Texte & Upload'][page]+'</h2><small>'+(page===0?'Millimeter':'')+'</small></div>'+(page===0?'<select id="preset" aria-label="Vorlage"><option value="-1" disabled '+(ix<0?'selected':'')+'>Eigener Entwurf</option>'+options(titles,ix)+'</select>'+choices(['Fächer','Form','Muster','Druck'],'tab',tab,'tabs'):'');
+ $('#panel').innerHTML='<div class="between"><h2>'+['Konfiguration','Bildstudio','Texte & Upload'][page]+'</h2><small>'+(page===0?'Millimeter':'')+'</small></div>'+printerSelect()+(page===0?'<select id="preset" aria-label="Vorlage"><option value="-1" disabled '+(ix<0?'selected':'')+'>Eigener Entwurf</option>'+options(titles,ix)+'</select>'+choices(['Fächer','Form','Muster','Druck'],'tab',tab,'tabs'):'');
  editor.innerHTML=(s.classic&&page===0&&tab!==3?'<div class="note legacy">Originalgeometrie · Fachform 1.0<button class="link" data-a="optimize">Druckoptimierung aktivieren</button></div>':'')+(page===0?formHTML():page===1?studio():details());
  $('.camera').hidden=page===1;
  editor.scrollTop=scroll;side.scrollTop=pos;updateStatus();views();palette();showError();paint();
@@ -671,6 +796,17 @@ document.addEventListener('change',async e=>{
  }
  if(el.dataset.mark!==undefined){let i=+el.dataset.mark;el.checked?checks.add(i):checks.delete(i);return}
  if(invalid){notice('Bitte zuerst die markierte Eingabe korrigieren.');if(el.id==='preset')el.value='-1';return}
+ if(el.id==='machine'){setDevice({...device,name:el.value});return}
+ if(el.id==='gap'){setDevice({...device,gap:v});return}
+ if(el.id==='loadMachine'){
+  const file=el.files[0];el.value='';if(!file)return;
+  try{
+   const name=await readProfile(file);
+   if(invalid||busy){notice('Vorgang läuft. Profil danach erneut öffnen.');return}
+   setDevice({...device,name});notice('Drucker übernommen · Bambu Lab '+name)
+  }catch{notice('Kein passendes Profil. Auswahl erhalten. Bambu-Studio-3MF bis 40 MB oder Maschinen-JSON bis 1 MB wählen.')}
+  return
+ }
  if(el.id==='preset'&&v>=0){expanded.clear();cam=hero();if(update(copy(presets[v]),'',false))show(true)}
  if(el.id==='tip'){
   let layer=min(s.layer,allowedLayers(v).at(-1));if(layer!==s.layer)notice('Schichthöhe für diese Düse auf '+fmt(layer)+' mm angepasst.');
@@ -704,7 +840,11 @@ async function png(camera,index){
 const txt=(lang)=>describe(s,m,lang).join('\n\n');
 const file=()=> 'BoxCraft_'+m.count+'F_'+m.dimensions.map(d=>round(d)).join('x');
 async function output(kind){
- if(busy)return;
+ if(busy||invalid)return;
+ if(kind==='stl'||kind==='pack'){
+  const fit=fitBed(m.dimensions);
+  if(!fit.ok){notice(fitMessage(fit));return}
+ }
  let name=file();busy=true;$('main').inert=true;$('header').inert=true;
  function progress(text){clearTimeout(toastTimer);$('#toast').textContent=text}
  try{
@@ -723,7 +863,7 @@ async function output(kind){
   }
   notice('Download angefordert.')
  }catch(e){console.error(e);notice('Export fehlgeschlagen. Dein Entwurf ist erhalten. Bitte erneut versuchen.')}
- finally{busy=false;$('main').inert=false;$('header').inert=false}
+ finally{busy=false;$('main').inert=false;$('header').inert=false;syncExport()}
 }
 
 
@@ -744,6 +884,7 @@ document.addEventListener('click',async e=>{
   changeView(a);return
  }
  if(invalid){notice('Bitte zuerst die Eingabe korrigieren oder zurücksetzen.');return}
+ if(a==='readMachine'){$('#loadMachine').click();return}
  if(a==='open'){$('#load').click();return}
  if(['png','txt','save','stl','pack'].includes(a)){await output(a);return}
  if(a==='copy'){

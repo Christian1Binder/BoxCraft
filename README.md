@@ -1,4 +1,6 @@
-# BoxCraft 3D
+# BoxCraft 3D · 1.2
+
+[BoxCraft online öffnen](https://christian1binder.github.io/BoxCraft/)
 
 BoxCraft entwirft offene Organizer nach Maß. Die Vorschau und der STL-Export verwenden dieselben Dreiecke. Alle Berechnungen laufen lokal im Browser.
 
@@ -6,10 +8,10 @@ BoxCraft entwirft offene Organizer nach Maß. Die Vorschau und der STL-Export ve
 
 [Projekt als ZIP herunterladen](https://github.com/Christian1Binder/BoxCraft/archive/refs/heads/main.zip), entpacken und `index.html` im Browser öffnen. Die HTML-Datei funktioniert auch einzeln. Für die App sind weder Installation noch Anmeldung oder Internetzugang erforderlich.
 
-1. Unter **Entwurf** eine Vorlage wählen. Die Reihen beginnen vorne. Breite und Tiefe sind freie Innenmaße in Millimetern. Pro Reihe lassen sich die Breiten auch einzeln ändern.
+1. Oben den **Drucker** auswählen und unter **Entwurf** eine Vorlage wählen. Die Reihen beginnen vorne. Breite und Tiefe sind freie Innenmaße in Millimetern. Pro Reihe lassen sich die Breiten auch einzeln ändern.
 2. Unter **Form** die Höhen vorne und hinten setzen. Gleiche Werte ergeben eine waagerechte Oberkante. Große Außenradien können die Grundfläche vergrößern.
 3. Unter **Muster** zwischen Glatt, Rillen, Wellen, Rauten, Querlinien, Muscheln, Plissee und Drall wählen. Das Relief zählt zu den Außenmaßen.
-4. Unter **Druck** die Düse und Schichthöhe einstellen. Hinweise zu Überhängen, Wandstärken und Platz auf einem Bambu Lab P1S prüfen.
+4. Unter **Druck** die Düse und Schichthöhe einstellen. Den Rand pro Seite einstellen und die Platzierung in der Plattenvorschau prüfen.
 5. Als STL exportieren und im Slicer kontrollieren. Für die spätere Bearbeitung das Projekt als JSON speichern.
 
 Das **Bildstudio** erzeugt einzelne PNGs im Format 4:3, 3:4, 1:1 oder 16:9. Das **Modellpaket** enthält STL, JSON, drei automatisch eingepasste Renderings, deutsche und englische Texte mit Tags und Hashtags sowie eine MakerWorld-Checkliste. Renderings als solche kennzeichnen und eigene Fotos des Drucks ergänzen. Ein Druckprofil muss im Slicer erstellt werden.
@@ -24,7 +26,19 @@ Das **Bildstudio** erzeugt einzelne PNGs im Format 4:3, 3:4, 1:1 oder 16:9. Das 
 
 Die Unterkante verbindet eine Rundung mit einer tangential anschließenden Fase. An der Außenwand begrenzt BoxCraft den Zuwachs des Reliefs von unten nach oben. Der interne Grenzwert pro Millimeter Höhe ist das Minimum aus 0,78 mm und 0,42 × Düsendurchmesser / Schichthöhe in mm. Das entspricht maximal rund 38° zur Senkrechten. Das ist eine konstruktive Zielgröße, keine universelle Druckgrenze. Gemessen wird an den nach unten gerichteten Dreiecken ohne die Auflagefläche. Im Originalmodus können größere Winkel vorkommen.
 
-Die Bauraumprüfung berücksichtigt die achsparallelen Außenmaße, beide um 90° versetzten Ausrichtungen, eine Fläche von 256 × 256 mm, die 18 × 28 mm große Sperrzone vorne links und 250 mm Profilhöhe. Das sind die Werte des für die Tests verwendeten P1S-Profils. Brim, weitere Objekte und Reinigungsturm benötigen zusätzlichen Platz.
+### Druckplatte und Exportgrenzen ab Version 1.2
+
+Die Druckerauswahl speichert BoxCraft zusammen mit dem freien Rand im aktuellen Browser, sofern lokales Speichern erlaubt ist. Beim ersten Start ist der P1S mit 3 mm Rand pro Seite voreingestellt. Der Rand ist eine frei wählbare Reserve. Ein Projektwechsel ändert die Druckerwahl nicht.
+
+Unter **Druck → Profil einlesen** lässt sich das Modell aus einer Bambu-Studio-Projektdatei (.3mf bis 40 MB) oder aus einem Maschinenprofil (.json bis 1 MB) übernehmen. BoxCraft liest den Modellnamen lokal aus und verwendet anschließend die hinterlegten Standardmaße. Eigene Profiländerungen und Slicer-Einstellungen werden nicht übernommen. Es gibt keine Netzwerkverbindung zum Drucker.
+
+Die Prüfung nutzt das umschließende Rechteck inklusive Relief bei 0° und 90°. BoxCraft zieht den eingestellten Rand auch an den Sperrflächen ab. Bei notwendiger Drehung oder Verschiebung zeigt die App die Platzierung für den Slicer an. Die STL behält ihre ursprüngliche Orientierung. Ist das Modell zu groß, sind STL und Modell-ZIP gesperrt. Entwurf, Projektdatei, Bilder und Texte bleiben verfügbar.
+
+- **P1S, P1P, X1, X1 Carbon und X1E** haben im verwendeten Profil 256 × 256 mm Grundfläche, 250 mm Höhe und eine Sperrzone von 18 × 28 mm vorne links. Bei 3 mm Rand bleiben 232 × 250 mm oder 250 × 222 mm. Drehen ist möglich.
+- **A1** bietet 256 × 256 × 256 mm, **A1 mini** 180 × 180 × 180 mm. Mit 3 mm Rand ist die nutzbare Fläche 250 × 250 mm bzw. 174 × 174 mm.
+- Weitere Profile sind P2S, P3C, A2L, H2S, H2D, H2D Pro, H2C, H3C und X2D. Die App berücksichtigt ausgewiesene Sperrbereiche sowie vorsorglich die im Profil unter `wrapping_exclude_area` hinterlegten Bereiche. Bei mehreren Düsenflächen zählt deren Schnittmenge mit der kleinsten gemeinsamen Höhe.
+
+Grundlage sind die 0,4-mm-Maschinenprofile aus Bambu Studio 02.09.02.65. Brim, Reinigungsturm, zusätzliche Objekte und die genaue Platzierung immer im Slicer prüfen. Die automatisierten Geometrie- und Plattentests laufen mit `node test.cjs` im Projektordner.
 
 ## Vergleich in Bambu Studio
 

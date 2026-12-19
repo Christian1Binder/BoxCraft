@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const assert=require('node:assert/strict');
 const html=fs.readFileSync('index.html','utf8');
 const src=html.split('<script>').at(-1).split('</script>')[0].split('const $=q=>')[0];
-const {build,stl,presets,parseProject,serialize,describe,limit}=new Function(src+'\nreturn {build,stl,presets,parseProject,serialize,describe,limit}')();
+const {build,stl,presets,parseProject,serialize,describe,limit,fitBed,profileName,plates}=new Function(src+'\nreturn {build,stl,presets,parseProject,serialize,describe,limit,fitBed,profileName,plates}')();
 function checkMesh(model){
  const bytes=stl(model), view=new DataView(bytes.buffer);
  const n=view.getUint32(80,true);
@@ -61,3 +61,42 @@ assert.throws(()=>parseProject('{}'));
 assert.throws(()=>build({...model,classic,tip,layer,rows:[]}));
 assert.throws(()=>build({...model,classic,tip,layer,wall:-1}));
 console.log(count+' optimized models and the 33-compartment legacy model passed.');
+// Plate fit must consider the actual relief envelope and machine-specific keep-outs.
+const fit=(dims,name='P1S',gap=3)=>fitBed(dims,{name,gap});
+assert.ok(fit([232,250,250]).ok);
+assert.ok(!fit([232.01,250,250]).ok);
+assert.ok(!fit([240,240,40]).ok);
+assert.ok(fit([240,240,40],'A1').ok);
+assert.ok(fit([250,232,40]).turn);
+assert.ok(fit([225,225,100]).shifted);
+assert.ok(!fit([20,20,250.1]).ok);
+assert.ok(fit([174,174,180],'A1 mini').ok);
+assert.ok(!fit([174.1,120,180],'A1 mini').ok);
+assert.ok(fit([180,180,180],'A1 mini',0).ok);
+assert.ok(!fit([180,180,181],'A1 mini',0).ok);
+assert.ok(!fit([250,250,250],'P2S').ok);
+assert.ok(!fit([317,317,320],'H2D',0).ok);
+assert.ok(fit([150,303,320],'H2D').ok);
+assert.throws(()=>fit([0,5,10]));
+assert.throws(()=>fit([30,30,30],'unknown'));
+assert.equal(profileName('{"printer_settings_id":"Bambu Lab A1 mini 0.4 nozzle"}'),'A1 mini');
+assert.throws(()=>profileName('{"printer_model":"unknown"}'));
+let testBox={...presets[4],rows:[{d:40,widths:[170]}],pattern:0};
+assert.ok(fit(build(testBox).dimensions,'A1 mini').ok);
+assert.ok(!fit(build({...testBox,pattern:1}).dimensions,'A1 mini').ok);
+for(const [name,[width,depth,height]] of Object.entries(plates)){
+ assert.ok(!fit([width+1,depth+1,10],name,0).ok);
+ assert.ok(!fit([30,30,height+1],name,0).ok);
+ for(const gap of [0,3,10]){
+  for(const w of [40,174,180,228,232,238,240,250,256,300,310,320]){
+   for(const d of [50,178,225,231,236,249,254,307,319]){
+    let f=fit([w,d,30],name,gap);
+    if(!f.ok)continue;
+    const {x,y,L,R,zone}=f;
+    assert.ok(x>=L+gap&&x+f.w<=R-gap&&y>=gap&&y+f.d<=depth-gap);
+    if(zone)assert.ok(x>=zone[2]+gap||x+f.w<=zone[0]-gap||y>=zone[3]+gap||y+f.d<=zone[1]-gap);
+   }
+  }
+ }
+}
+console.log('Plate placement and export dimensions verified on '+Object.keys(plates).length+' printer profiles.');

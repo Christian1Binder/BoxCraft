@@ -100,3 +100,39 @@ for(const [name,[width,depth,height]] of Object.entries(plates)){
  }
 }
 console.log('Plate placement and export dimensions verified on '+Object.keys(plates).length+' printer profiles.');
+
+// Bathroom shelf: check the actual rear plane and area, not only the bounding box.
+const shelf=presets[8],bath=build(shelf);
+assert.equal(bath.count,5);
+assert.ok(fit(bath.dimensions).ok&&!fit(bath.dimensions,'A1 mini').ok);
+function rearArea(mesh){
+ let area=0;
+ for(const f of mesh.faces){
+  const [a,b,c]=f;
+  if(f[4]>.999999 && [a,b,c].every(p=>Math.abs(p[1]-mesh.D)<1e-6)){
+   area+=Math.abs((b[0]-a[0])*(c[2]-a[2])-(c[0]-a[0])*(b[2]-a[2]))/2;
+  }
+ }
+ return area;
+}
+const contact=(bath.W-2*shelf.outer)*(shelf.back-shelf.foot);
+assert.ok(Math.abs(rearArea(bath)-contact)<.001);
+assert.ok(rearArea(build({...shelf,flatBack:false}))<contact*.3);
+assert.ok(describe(shelf,bath,false)[1].includes('hinten 2 × (21,2 × 21,4 mm)'));
+assert.ok(describe(shelf,bath,true)[1].includes('Flat back for adhesive strips'));
+const split=(front,parts)=>({front,parts});
+const divided={widths:[51,63,24,44],d:60,splits:[split(20,3),split(43,2),split(10,1),split(24,2)]};
+for(const outer of [0,2,10,30])for(const flatBack of [false,true]){
+ const variant={...shelf,front:38,back:65,outer,flatBack,band:3,rows:[divided,...shelf.rows]};
+ assert.equal(build(variant).count,17);
+ test(variant);
+}
+for(const bad of [{band:0},{band:null},{flatBack:1},{band:21},{rows:[{...divided,splits:[]}]}]){
+ assert.throws(()=>parseProject(serialize({...shelf,...bad})));
+}
+for(const [front,parts] of [[57,2],[5,1],[32,0],[32,13],[25,8],[30,1.5]]){
+ const row={...shelf.rows[0],splits:[null,split(front,parts),null]};
+ assert.throws(()=>build({...shelf,rows:[row]}));
+}
+console.log('Rear plane, divided compartments, project and mesh tests passed.');
+assert.equal(serialize(parseProject(serialize(shelf))),serialize(shelf),'Preset selection must survive reloading');

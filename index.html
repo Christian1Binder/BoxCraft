@@ -37,6 +37,7 @@ button[disabled]{box-shadow:none}.side{min-width:0}.stats strong{white-space:now
 .plateview{display:flex;align-items:center;gap:16px;margin:10px 0;font-size:13px;line-height:1.65}.plateview svg{width:40%;height:auto}.plateview+.note{margin:8px 0 12px}
 #review.blocked{background:#ffe5d9;color:#992c0b}.device select:disabled{opacity:.7}.panel .device+select{margin-top:8px}.panel .tabs{margin-top:12px}
 @media(max-width:780px){.bednotice{font-size:12px;padding:5px 10px}.device{margin-top:8px}.device select{font-size:13px}.panel .tabs{margin-top:8px}}
+.column{margin-top:11px;padding-top:10px;border-top:1px solid var(--line)}.column .between{align-items:flex-end;gap:12px}.column .between>*{width:calc(50% - 6px)}.column button{font-size:12px;color:var(--accent);height:36px}.column small,.splitHint{display:block;font-size:12px;margin-top:8px}.column small{color:#366249}.back{margin:8px 0 12px}.tape{margin:-6px 0 12px;gap:4px}.tape .link{margin:0}.tape small{font-size:12px}
 </style>
 <body>
 <header>
@@ -45,7 +46,7 @@ button[disabled]{box-shadow:none}.side{min-width:0}.stats strong{white-space:now
  <div class="tools"><button class="icon" data-a="undo" title="Rückgängig (⌘/Strg + Z)"></button><button class="icon" data-a="redo" title="Wiederholen (⌘/Strg + Umschalt + Z)"></button><i class="sep"></i><button class="icon" data-a="open" title="Projekt öffnen"></button><button class="icon" data-a="save" title="Projekt speichern"></button><button class="primary" data-a="stl"><i data-i="download"></i><span>STL<span class="compact"> exportieren</span></span></button></div>
 </header>
 <main>
- <section class="side"><div class="panel" id="panel"></div><div class="scroll" id="fields"></div><div id="error" role="alert" hidden></div><div class="status between"><span id="state"></span><span>BoxCraft 1.2</span></div></section>
+ <section class="side"><div class="panel" id="panel"></div><div class="scroll" id="fields"></div><div id="error" role="alert" hidden></div><div class="status between"><span id="state"></span><span>BoxCraft 1.3</span></div></section>
  <section class="stage">
   <div class="space" id="space"><canvas id="model" tabindex="0" aria-label="3D-Modell. Mit Pfeiltasten drehen, mit Plus und Minus zoomen, mit 0 zurücksetzen."></canvas>
    <div class="floating top"><div class="viewbar" id="views"></div><button class="floatbox camera" data-a="studio" title="Bildstudio öffnen"><i data-i="camera"></i><span>Bild exportieren</span></button></div>
@@ -83,7 +84,7 @@ SOFTWARE.*/
 "use strict";
 const PI=Math.PI, {sin,cos,sqrt,abs,min,max,ceil,round,hypot}=Math, clamp=(n,a,b)=>max(a,min(b,n)), copy=o=>JSON.parse(JSON.stringify(o));
 const colors=['#d77547','#e4d7c5','#91a594','#6e91b6','#ba8a9b','#494953','#f2bf57'];
-const patterns=['Glatt','Rillen','Wellen','Rauten','Querlinien','Muscheln','Plissee','Drall'];
+const patterns=['Glatt','Rillen','Wellen','Rauten','Querlinien','Muscheln','Plissee','Drall','Rundrippen'];
 const row=(n,w,d)=>({widths:Array(n).fill(w),d});
 const base={classic:false,tip:.4,layer:.2,wall:1.8,divider:1.35,bottom:1.6,front:42,back:65,outer:7,inner:4,foot:1.6,pattern:1,relief:.8,pitch:7,color:colors[0],background:0,usage:0};
 const presets=[
@@ -94,14 +95,29 @@ const presets=[
  {...base,front:50,back:50,outer:5,pattern:0,rows:[row(1,90,65)]},
  {...base,usage:1,pattern:5,color:'#c79884',pitch:12,relief:1.2,front:38,back:62,rows:[row(7,18,18),row(5,26,26)]},
  {...base,usage:2,pattern:7,color:'#829e96',pitch:9,front:72,back:72,rows:[{widths:[39,39,62],d:49}]},
- {...base,pattern:6,color:'#b9ad9b',pitch:8,front:35,back:45,rows:[row(3,43,38),row(2,65,56)]}
+ {...base,pattern:6,color:'#b9ad9b',pitch:8,front:35,back:45,rows:[row(3,43,38),row(2,65,56)]},
+ {...base,usage:4,wall:2,divider:1.6,bottom:2,front:54,back:54,outer:10,inner:4,foot:.8,pattern:8,relief:1.4,pitch:6,color:'#96999e',flatBack:true,band:4,rows:[{widths:[54,44,100],d:60,splits:[null,{front:37,parts:2},null]}]}
 ];
-const ranges={wall:[1,15],divider:[.8,12],bottom:[1,15],front:[6,400],back:[6,400],outer:[0,50],inner:[0,40],foot:[0,15],pitch:[3,30],relief:[.2,3],pattern:[0,7],background:[0,4],usage:[0,3]};
+const ranges={wall:[1,15],divider:[.8,12],bottom:[1,15],front:[6,400],back:[6,400],outer:[0,50],inner:[0,40],foot:[0,15],pitch:[3,30],relief:[.2,3],pattern:[0,8],background:[0,4],usage:[0,4]};
 function check(n,l,h,label){if(!Number.isFinite(n)||n<l||n>h)throw Error(label+' muss zwischen '+l+' und '+h+' liegen.')}
 // The geometric limit is deliberately below 45° from vertical.
 // For coarse layers also limit the horizontal offset to 42% of the nozzle per layer.
 function limit(s){return min(.78,.42*s.tip/s.layer)}
+function section(s,r,i){
+ const split=r.splits?.[i],w=r.widths[i];
+ if(!split)return null;
+ const {front,parts}=split;
+ if(!Number.isInteger(parts)||parts<1||parts>12)throw Error('Hinten sind 1 bis 12 Teilfächer möglich.');
+ check(front,4,r.d-s.divider-4,'Tiefe vorne');
+ const depth=r.d-s.divider-front,width=(w-(parts-1)*s.divider)/parts;
+ if(width<4-1e-8)throw Error('Für die Teilfächer die Spalte verbreitern oder hinten weniger Fächer wählen.');
+ return {width,depth,front,parts}
+}
 function layout(s){
+ if(s.flatBack!==undefined&&typeof s.flatBack!=='boolean')throw Error('Rückseite ungültig.');
+ if(s.band!==undefined)check(s.band,1,20,'Leistenhöhe');
+ if(s.pattern===8&&min(s.front,s.back)-s.foot<2*(s.band??4)+s.relief/limit(s)+2)
+  throw Error('Mehr Höhe für die Rundrippen nötig. Leistenhöhe oder Relief reduzieren.');
  if(typeof s.classic!=='boolean'||(s.classic&&s.pattern>4)||![.2,.4,.6,.8].includes(s.tip)||![.08,.12,.16,.2,.24,.28,.32,.4].includes(s.layer)||s.layer>.8*s.tip)throw Error('Düse und Schichthöhe prüfen.');
  for(let k in ranges)check(s[k],...ranges[k],names[k]||k);
  if(![s.usage,s.pattern,s.background].every(Number.isInteger)||typeof s.color!=='string'||!/^#[0-9a-f]{6}$/i.test(s.color))throw Error('Ungültige Stilwerte.');
@@ -112,13 +128,23 @@ function layout(s){
   for(let w of r.widths)check(w,4,400,'Fachbreite');
   check(r.d,4,400,'Fachtiefe');
   small=min(small,r.d,...r.widths);count+=r.widths.length;
+  if(r.splits!==undefined){
+   if(!Array.isArray(r.splits)||r.splits.length!==r.widths.length)throw Error('Aufteilung passt nicht zur Reihe.');
+   for(let j=0;j<r.widths.length;j++){
+    if(r.splits[j]===null)continue;
+    const sub=section(s,r,j);
+    if(!sub)throw Error('Ungültige Unterteilung.');
+    count+=sub.parts;small=min(small,sub.front,sub.width,sub.depth)
+   }
+  }
   return {...r,w:r.widths.reduce((a,b)=>a+b,0)+(r.widths.length-1)*s.divider};
  });
  if(count>180)throw Error('Maximal 180 Fächer pro Modell.');
- if(s.inner>small/2-.05)throw Error('Innenradius auf höchstens '+fmt(Math.floor((small/2-.05)*10)/10)+' mm reduzieren oder Fächer vergrößern.');
+ if(s.inner>small/2-.05+1e-8)throw Error('Innenradius auf höchstens '+fmt(Math.floor((small/2-.05)*10)/10)+' mm reduzieren oder Fächer vergrößern.');
  if(s.foot>s.wall)throw Error('Der Bodenradius darf höchstens der Außenwandstärke entsprechen.');
  if(min(s.front,s.back)<max(s.bottom,s.foot)+4)throw Error('Die niedrigste Seite muss mindestens 4 mm höher als der Boden sein.');
- const pad=s.wall+max(0,s.outer-s.wall-s.inner)*(1-Math.SQRT1_2);
+ const thickness=s.wall+(s.pattern===8?s.relief:0);
+ const pad=thickness+max(0,s.outer-thickness-s.inner)*(1-Math.SQRT1_2);
  const W=max(...rows.map(r=>r.w))+2*pad,D=rows.reduce((a,b)=>a+b.d,2*pad)+(rows.length-1)*s.divider;
  if(s.outer>=min(W,D)/2-.2)throw Error('Außenradius für diese Grundfläche verkleinern.');
  if(max(W,D)>600)throw Error('Die Grundfläche darf höchstens 600 × 600 mm groß sein.');
@@ -130,7 +156,7 @@ function layout(s){
  const sides=[W,D,W,D].map(a=>a-2*s.outer);
  const periods=sides.map(a=>max(1,round(a/s.pitch)));
  const nx=periods.map(n=>s.classic?(s.pattern?n*([3,4].includes(s.pattern)?4:12):1):
-   s.pattern===4?max(4,n*2):n*[0,12,10,6,0,16,6,10][s.pattern]||1);
+   s.pattern===4?max(4,n*2):n*[0,12,10,6,0,16,6,10,0][s.pattern]||1);
  const sections=max(1,ceil((height-s.foot-2*margin)/s.pitch));
  const nz=s.classic?(s.pattern>=2?max(2,round((height-s.foot-2*margin)/s.pitch))*(s.pattern===3?4:10):1):
    [2,3,4,7].includes(s.pattern)?max(6,sections*(s.pattern===3?6:9)):s.pattern?3:1;
@@ -170,19 +196,38 @@ function build(s){
   for(let j=0;j<=n;j++){let a=PI*.5*(i-1+j/n);out.push([cx+r*cos(a),cy+r*sin(a)])}
   return out;
  }
- // Cut through the centre of each row. This avoids Boolean mesh operations.
+ // The two paths cross an opening at its mid-height in plan view.
+ function pocket(x,y,w,d){
+  const a=s.inner,b=x+w,h=y+d,mid=y+d/2;
+  const lo=[[x,mid],...arc(x+a,y+a,a,3),...arc(b-a,y+a,a,0),[b,mid]];
+  const hi=[[b,mid],...arc(b-a,h-a,a,1),...arc(x+a,h-a,a,2),[x,mid]].reverse();
+  const loop=[...lo,...hi.slice(1,-1).reverse()].map(roof);
+  for(let j=0;j<loop.length;j++){
+   let p=loop[j],q=loop[(j+1)%loop.length],l=[p[0],p[1],s.bottom],k=[q[0],q[1],s.bottom];
+   quad(p,q,k,l,2);tri([x+w/2,mid,s.bottom],l,k,3);
+  }
+  return {lo,hi}
+ }
  const cuts=[];
  for(let r of rows){
   let x=r.x,lo=[],hi=[];
-  for(let w of r.widths){
-   let a=s.inner,b=x+w,y=r.y,h=y+r.d;
-   let lower=[[x,r.mid],...arc(x+a,y+a,a,3),...arc(b-a,y+a,a,0),[b,r.mid]];
-   let upper=[[b,r.mid],...arc(b-a,h-a,a,1),...arc(x+a,h-a,a,2),[x,r.mid]];
-   lo.push(...lower);hi.push(...upper.slice().reverse());
-   let loop=[...lower,...upper.slice(1,-1)].map(roof);
-   for(let j=0;j<loop.length;j++){
-    let p=loop[j],q=loop[(j+1)%loop.length],l=[p[0],p[1],s.bottom],k=[q[0],q[1],s.bottom];
-    quad(p,q,k,l,2);tri([x+w/2,r.mid,s.bottom],l,k,3);
+  for(const [i,w] of r.widths.entries()){
+   const sub=section(s,r,i);
+   if(!sub){
+    const cell=pocket(x,r.y,w,r.d);lo.push(...cell.lo);hi.push(...cell.hi)
+   }else{
+    // Bridge the two half-rows at the tangencies of their outermost corners.
+    // The upper and lower strips share exactly the divider's boundary edges.
+    const front=pocket(x,r.y,w,sub.front),backLo=[],backHi=[];
+    const seam=r.y+sub.front+s.divider/2,left=[x,seam],right=[x+w,seam];
+    for(let k=0;k<sub.parts;k++){
+     const cell=pocket(x+k*(sub.width+s.divider),seam+s.divider/2,sub.width,sub.depth);
+     backLo.push(...cell.lo);backHi.push(...cell.hi)
+    }
+    const a=front.hi.slice(1,-1),b=backLo.slice(1,-1);
+    lo.push(left,a[0],...front.lo,a.at(-1),right);
+    hi.push(left,b[0],...backHi,b.at(-1),right);
+    cut([...a,right,...b.reverse(),left].map(roof),(a,b,c)=>tri(a,b,c,1))
    }
    x+=w+s.divider;
   }
@@ -243,7 +288,49 @@ function build(s){
  let patternStart=faces.length,effective=0,restricted=false;
  const lead=s.classic&&[1,2].includes(s.pattern);
  function seam(p,k){return flat(p,H(p,k/nz))}
- for(let e of edges){
+ if(s.pattern===8){
+  // The smooth belts keep the full outer footprint. Recess the valleys
+  // inward, reserving their depth in layout so every opening keeps its size.
+  const belt=s.band??4,ramp=s.relief/slopeLimit+.08;
+  const dist=(a,b)=>hypot(a[0]-b[0],a[1]-b[1]);
+  const lengths=ring.map((p,i)=>dist(p,ring[(i+1)%ring.length]));
+  const total=lengths.reduce((a,b)=>a+b),rear=W-2*R;
+  const run=total-(s.flatBack?rear:0),pitch=run/max(1,round(run/s.pitch));
+  const start=s.flatBack?total/2+rear-pitch/2:0;
+  let along=0;
+  function profile(p,u){
+   const [x,y,z]=p;
+   let dx=clamp(x,R,W-R)-x,dy=clamp(y,R,D-R)-y;
+   const radius=hypot(dx,dy);
+   if(radius){dx/=radius;dy/=radius}
+   else if(R===0){dx=x===0?1:x===W?-1:0;dy=y===0?1:y===D?-1:0}
+   const edge=hypot(min(x,W-x),min(y,D-y));
+   const phase=(u-start+run)/pitch;
+   const wave=Math.pow(abs(sin(PI*phase)),.72);
+   const fade=min(1,edge/(s.relief*2.5),R&&x!==0&&x!==W&&y!==0&&y!==D?radius/(s.relief*2.5):1);
+   const groove=s.flatBack&&abs(y-D)<1e-7?0:s.relief*fade*(1-wave);
+   effective=max(effective,groove);
+   const low=F+belt,high=z-belt;
+   return [flat(p,low),[x+dx*groove,y+dy*groove,low+.75],
+     [x+dx*groove,y+dy*groove,high-ramp],flat(p,high)]
+  }
+  // Sample the perimeter continuously, including corners. Fan the two
+  // smooth belts into the original sparse rim and foot to avoid T-junctions.
+  let first=profile(ring[0],0),prev=first;
+  for(let i=0;i<ring.length;i++){
+   const p=ring[i],q=ring[(i+1)%ring.length],bottom=flat(p,F),end=flat(q,F);
+   const n=max(1,ceil(lengths[i]*20/pitch));
+   for(let k=1;k<=n;k++){
+    const t=k/n,pt=k===n?q:p.map((v,j)=>v+(q[j]-v)*t);
+    const next=i===ring.length-1&&k===n?first:profile(pt,along+t*lengths[i]);
+    tri(bottom,next[0],prev[0]);
+    for(let h=0;h<3;h++)quad(prev[h],next[h],next[h+1],prev[h+1]);
+    tri(prev[3],next[3],p);
+    prev=next
+   }
+   tri(bottom,end,prev[0]);tri(prev[3],q,p);along+=lengths[i]
+  }
+ }else for(let e of edges){
   let {dir,at,length,points,curve,i}=e,N=nx[i],cycles=max(1,round(length/s.pitch)),vertical=max(2,round((m.height-F-2*margin)/s.pitch));
   // The vertical edges of each triangle lie on one column. Limiting the
   // displacement along each column also bounds the slope on its triangles.
@@ -255,7 +342,7 @@ function build(s){
     if(!s.classic){
      const level=H(p,v),height=level-F-margin,remaining=top(p[1])-margin-level;
      let value=0;
-     if(j&&j<N&&k&&k<nz&&length>=max(s.tip*3,1.2)){
+     if(!(s.flatBack&&i===2)&&j&&j<N&&k&&k<nz&&length>=max(s.tip*3,1.2)){
       const phase=height/s.pitch,edge=min(1,u*2,(cycles-u)*2);
       const rib=x=>.5-.5*cos(2*PI*x);
       switch(s.pattern){
@@ -275,7 +362,7 @@ function build(s){
      previous[j]=value;prevZ[j]=level;effective=max(effective,value);
      out.push([p[0]+dir[1]*value,p[1]-dir[0]*value,level]);continue
     }
-    if(j&&j<N){
+    if(!(s.flatBack&&i===2)&&j&&j<N){
      if(s.pattern===1)f=.5-.5*cos(2*PI*u);
      if(s.pattern===2)f=(.5-.5*cos(2*PI*u+2.5*sin(PI*z)))*min(1,u,cycles-u);
      if(s.pattern===3)f=1-2*max(abs(u-round(u)),abs(z-round(z)));
@@ -422,10 +509,10 @@ function render(canvas,m,s,cam,fast=false){
 }
 
 const fmt=n=>String(Math.round(n*100)/100).replace('.',',');
-const names={wall:'Außenwand',divider:'Trennwand',bottom:'Bodenstärke',front:'Höhe vorne',back:'Höhe hinten',outer:'Außenecken',inner:'Fachecken',foot:'Bodenkante',pitch:'Musterabstand',relief:'Reliefhöhe'};
+const names={band:'Leistenhöhe',wall:'Außenwand',divider:'Trennwand',bottom:'Bodenstärke',front:'Höhe vorne',back:'Höhe hinten',outer:'Außenecken',inner:'Fachecken',foot:'Bodenkante',pitch:'Musterabstand',relief:'Reliefhöhe'};
 function stl(m){
  const buf=new ArrayBuffer(84+m.faces.length*50),dv=new DataView(buf);
- new Uint8Array(buf).set(new TextEncoder().encode('BoxCraft 1.2 | mm'));dv.setUint32(80,m.faces.length,true);
+ new Uint8Array(buf).set(new TextEncoder().encode('BoxCraft 1.3 | mm'));dv.setUint32(80,m.faces.length,true);
  let i=84;
  function put(v){dv.setFloat32(i,v,true);i+=4}
  for(let f of m.faces){
@@ -441,13 +528,20 @@ function download(name,data,type){
 }
 function describe(s,m,en){
  let n=x=>en?String(round(x*100)/100):fmt(x),size=m.dimensions.map(n).join(' × '),count=m.count;
- const item=(en?['Everyday organizer','Makeup organizer','Desk organizer','Parts organizer']:['Universal-Organizer','Kosmetik-Organizer','Schreibtisch-Organizer','Kleinteile-Organizer'])[s.usage];
- const use=(en?['everyday essentials','mascara, eyeliner and brushes','pens, scissors and desk accessories','screws, fittings and small parts']:['Alltagsgegenstände','Mascara, Kajalstifte und Pinsel','Stifte, Scheren und Schreibtischzubehör','Schrauben, Beschläge und Kleinteile'])[s.usage];
- const pattern=(en?['Smooth','Fluted','Wavy','Diamond','Horizontal ribbed','Scalloped','Pleated','Twist']:patterns)[s.pattern];
+ const item=(en?['Everyday organizer','Makeup organizer','Desk organizer','Parts organizer','Bathroom shelf']:['Universal-Organizer','Kosmetik-Organizer','Schreibtisch-Organizer','Kleinteile-Organizer','Badablage'])[s.usage];
+ const use=(en?['everyday essentials','mascara, eyeliner and brushes','pens, scissors and desk accessories','screws, fittings and small parts','bathroom and cabinet essentials']:['Alltagsgegenstände','Mascara, Kajalstifte und Pinsel','Stifte, Scheren und Schreibtischzubehör','Schrauben, Beschläge und Kleinteile','Pflegeprodukte im Bad oder im Schrank'])[s.usage];
+ const pattern=(en?['Smooth','Fluted','Wavy','Diamond','Horizontal ribbed','Scalloped','Pleated','Twist','Framed round ribs']:patterns)[s.pattern];
  const title=item+' · '+count+(en?count===1?' compartment':' compartments':count===1?' Fach':' Fächer')+(s.pattern?' · '+pattern:'');
  const angle=n(Math.atan((s.back-s.front)/m.D)*180/PI);
  const slope=s.front===s.back?(en?'level':'waagerecht'):(en?'slope from front to back ':'Neigung von vorne nach hinten ')+angle+'°';
  const layout=m.rows.map((r,i)=>{
+  if(r.splits?.some(Boolean)){
+   return (en?'Row ':'Reihe ')+(i+1)+'\n'+r.widths.map((w,j)=>{
+    const sub=section(s,r,j),label=(en?'Column ':'Spalte ')+(j+1)+' · ';
+    if(!sub)return label+n(w)+' × '+n(r.d)+' mm';
+    return label+(en?'front ':'vorne ')+n(w)+' × '+n(sub.front)+(en?' mm, rear ':' mm, hinten ')+sub.parts+' × ('+n(sub.width)+' × '+n(sub.depth)+' mm)'
+   }).join('\n')
+  }
   let parts=[];for(let w of r.widths){let last=parts.at(-1);if(last&&last.w===w)last.n++;else parts.push({n:1,w})}
   return (en?'Row ':'Reihe ')+(i+1)+' – '+parts.map(p=>p.n+' × ('+n(p.w)+' × '+n(r.d)+' mm)').join(' + ')+(r.x>s.wall+.01?(en?' · side margin ':' · Seitenrand ')+n(r.x)+' mm':'')
  }).join('\n');
@@ -461,6 +555,8 @@ function describe(s,m,en){
  (en?'Radii (outer / inner / base edge)':'Radien (außen / innen / Bodenkante)')+' · '+[s.outer,s.inner,s.foot].map(n).join(' / ')+' mm',
  (en?'Exterior':'Außenwandmuster')+' · '+pattern+(s.pattern?(en?', nominal spacing ':', Sollabstand ')+n(s.pitch)+(en?' mm, relief up to ':' mm, Relief bis ')+n(m.effective)+' mm':''),
  '',
+ ...(s.pattern===8?[(en?'Smooth top and bottom bands · ':'Glatte Abschlussleisten oben und unten · ')+n(s.band??4)+' mm']:[]),
+ ...(s.flatBack?[(en?'Flat back for adhesive strips (width × height) · ':'Plane Rückseite für Klebestreifen (Breite × Höhe) · ')+n(m.W-2*s.outer)+' × '+n(s.back-s.foot)+' mm',en?'Adhesive strips are separate. No load rating has been tested.':'Klebestreifen separat erforderlich. Die Tragfähigkeit wurde nicht getestet.','']:[]),
  (en?'Openings from front to back, left to right (width × depth)':'Öffnungen von vorne nach hinten, jeweils von links nach rechts (Breite × Tiefe)'),
  layout,'',
  (en?'Usable height inside each row (front to back)':'Nutzbare Höhe je Reihe (Vorder- bis Hinterkante)'),
@@ -468,18 +564,23 @@ function describe(s,m,en){
  (en?'Design reference · nozzle ':'Auslegung · Düse ')+n(s.tip)+(en?' mm, layer height ':' mm, Schichthöhe ')+n(s.layer)+' mm',
  (en?'Maximum downward overhang from vertical (base edge / pattern)':'Maximale Überhänge zur Senkrechten (Bodenkante / Muster)')+' · '+n(m.baseWorst)+'° / '+n(m.worst)+'°',
  ...(s.foot&&!s.classic?[en?'A tangent chamfer softens the transition to the print bed.':'Die untere Rundung geht zum Druckbett hin in eine Fase über.']:[]),'',
- en?'Print flat on the base in one piece. No assembly required. Check the fit and overhangs in your slicer.':'In einem Stück mit der flachen Unterseite auf dem Druckbett drucken. Keine Montage erforderlich. Passung und Überhänge im Slicer prüfen.',
+ s.flatBack?(en?'Print upright on its flat base. Check fit and overhangs in the slicer.':'Auf dem flachen Boden stehend drucken. Passung und Überhänge im Slicer prüfen.'):en?'Print flat on the base in one piece. No assembly required. Check the fit and overhangs in your slicer.':'In einem Stück mit der flachen Unterseite auf dem Druckbett drucken. Keine Montage erforderlich. Passung und Überhänge im Slicer prüfen.',
  en?'File format · STL in mm. Images from BoxCraft are digital renders.':'Dateiformat · STL in mm. Die Bilder aus BoxCraft sind digitale Renderings.'
  ].join('\n');
- let tags=['organizer','storage','3dprint',...[['home','tidy'],['makeup','mascara','eyeliner','cosmetics'],['desk','penholder','office'],['workshop','smallparts','sorting']][s.usage],...(s.pattern?['fluted','waves','diamond','ribbed','scalloped','pleated','twisted'].slice(s.pattern-1,s.pattern):[]),...(s.back!==s.front?['sloped']:[]),...(s.outer?['rounded']:[]),...(en?[]:['ordnung','aufbewahrung'])];
+ let tags=['organizer','storage','3dprint',...[['home','tidy'],['makeup','mascara','eyeliner','cosmetics'],['desk','penholder','office'],['workshop','smallparts','sorting'],['bathroom','cabinet','shelf','bathroomorganizer']][s.usage],...(s.pattern?['fluted','waves','diamond','ribbed','scalloped','pleated','twisted','ribbed'].slice(s.pattern-1,s.pattern):[]),...(s.back!==s.front?['sloped']:[]),...(s.outer?['rounded']:[]),...(en?[]:['ordnung','aufbewahrung'])];
  return [title,text,tags.join(', '),tags.map(t=>'#'+t).join(' ')];
 }
 function parseProject(str){
  let o=JSON.parse(str);const legacy=o.format==='Fachform'&&o.version===1;if((!legacy&&(o.format!=='BoxCraft'||o.version!==1))||!o.model)throw Error('Keine unterstützte BoxCraft-Projektdatei.');
- let s=Object.fromEntries(Object.keys(presets[0]).map(k=>[k,o.model[k]]));if(legacy){s.classic=true;s.tip=0.4;s.layer=0.2}layout(s);
- s.rows=s.rows.map(r=>({widths:r.widths,d:r.d}));return s
+ let s=Object.fromEntries(Object.keys(presets[0]).map(k=>[k,o.model[k]]));if(legacy){s.classic=true;s.tip=0.4;s.layer=0.2}
+ if(!legacy)for(const key of ['flatBack','band'])if(key in o.model)s[key]=o.model[key];
+ layout(s);
+ s.rows=s.rows.map(r=>({widths:r.widths,d:r.d,...(r.splits?{splits:r.splits.map(a=>a?{front:a.front,parts:a.parts}:null)}:{})}));return s
 }
-const serialize=s=>JSON.stringify({format:'BoxCraft',version:1,model:s},null,2);
+// Keep optional fields in a stable order for preset and unsaved-change checks.
+function serialize({flatBack,band,...model}){
+ return JSON.stringify({format:'BoxCraft',version:1,model:{...model,flatBack,band}},null,2)
+}
 
 // Profile bounds from Bambu Studio 02.09.02.65, 0.4 mm machines.
 // Each rectangle is [left, front, right, rear] in plate coordinates.
@@ -618,9 +719,10 @@ const btn=(a,k,title,i='',disabled=false)=>'<button type="button" class="icon" d
 const choices=(arr,id,value,cls='choice')=>'<div class="'+cls+'">'+arr.map((t,i)=>'<button data-a="'+id+'" data-id="'+i+'" aria-pressed="'+(value===i)+'" class="'+(value===i?'on':'')+'">'+t+'</button>').join('')+'</div>';
 const options=(arr,i)=>arr.map((v,j)=>'<option value="'+j+'" '+(i===j?'selected':'')+'>'+v+'</option>').join('');
 const formatNames=['4:3 · Querformat','3:4 · Hochformat','1:1 · Quadrat','16:9 · Breitbild'],formats=[[2400,1800],[1800,2400],[2200,2200],[2560,1440]];
-const titles=['Studio · 12 Fächer','Kosmetik · 33 Fächer','Schreibtisch · 6 Fächer','Kleinteile · 12 Fächer','Einzelfach','Muschel · 12 Fächer','Drall · 3 Fächer','Plissee · 5 Fächer'];
+const titles=['Studio · 12 Fächer','Kosmetik · 33 Fächer','Schreibtisch · 6 Fächer','Kleinteile · 12 Fächer','Einzelfach','Muschel · 12 Fächer','Drall · 3 Fächer','Plissee · 5 Fächer','Badablage · 5 Fächer'];
 const cameras=[hero(),{angle:0,elev:PI/2,zoom:1},{angle:0,elev:0,zoom:1},{angle:PI/2,elev:0,zoom:1}];
-let s=copy(presets[0]),m=build(s),cam=hero(),page=0,tab=0,format=0,en=0,busy=false,dirty=false,invalid=false;
+const studioView=model=>model.usage===4?{angle:-.99,elev:.38,zoom:1}:hero();
+let s=copy(presets[location.hash==='#badablage'?8:0]),m=build(s),cam=studioView(s),page=0,tab=0,format=0,en=0,busy=false,dirty=false,invalid=false;
 let expanded=new Set(),past=[],future=[],frame=0,lastEdit='',timer,toastTimer,saved=serialize(s);
 const editor=$('#fields'),canvas=$('#model'),space=$('#space');
 function notice(msg){clearTimeout(toastTimer);$('#toast').textContent=msg;toastTimer=setTimeout(()=>$('#toast').textContent='',3800)}
@@ -655,9 +757,15 @@ function updateStatus(){
  else if(fit.turn||fit.shifted)check.textContent='Platzierung';
  check.title=(!fit.ok||fit.turn||fit.shifted)?fitMessage(fit):warnings[0]||'Geometrie und Druckprofil prüfen';
  const live=$('#reliefData');if(live)live.textContent='Relief bis '+fmt(m.effective)+' mm · Überhang '+fmt(m.worst)+'°';$('#state').innerHTML='<i class="dot" style="background:'+(dirty?'#d47534':'#639879')+'"></i>'+(dirty?'Ungespeicherte Änderungen':'Offline verfügbar');
- document.title=(dirty?'• ':'')+'BoxCraft 1.2 – 3D-Organizer';
+ document.title=(dirty?'• ':'')+'BoxCraft 1.3 – 3D-Organizer';
  $('[data-a="undo"]').disabled=!past.length&&!invalid;$('[data-a="redo"]').disabled=!future.length;
  $('#stats').innerHTML=[['Außenmaße · B × T × H',m.dimensions.map(fmt).join(' × ')+' mm'],['Fächer',m.count],['Neigung',fmt(Math.atan((s.back-s.front)/m.D)*180/PI)+'°'],['Volumen',fmt(m.volume/1000)+' cm³']].map(([a,b])=>'<div><small>'+a+'</small><strong>'+b+'</strong></div>').join('')+'<p class="tip">'+icon('mouse')+'<span>Ziehen zum Drehen · Scrollen zum Zoomen</span></p>';
+ const area=$('#tapeArea');
+ if(area)area.textContent='Plane Fläche · '+fmt(m.W-2*s.outer)+' × '+fmt(s.back-s.foot)+' mm';
+ for(const el of $$('[data-part]')){
+  let [i,j]=el.dataset.part.split('.'),q=section(s,s.rows[i],+j);
+  el.textContent=q?'Hinten je '+fmt(q.width)+' × '+fmt(q.depth)+' mm':'';
+ }
  let panelCount=$('#count');if(panelCount)panelCount.textContent=m.count+(m.count===1?' Fach':' Fächer');
 }
 function paint(fast=false){
@@ -677,7 +785,7 @@ function paint(fast=false){
  clearTimeout(timer);if(fast)timer=setTimeout(()=>paint(),160);
 }
 function views(){
- let ix=cameras.findIndex(p=>abs(p.elev-cam.elev)<.001&&abs(p.angle-cam.angle)<.001);
+ let ix=[studioView(s),...cameras.slice(1)].findIndex(p=>abs(p.elev-cam.elev)<.001&&abs(p.angle-cam.angle)<.001);
  $('#views').innerHTML=['3D','Oben','Vorne','Seite'].map((t,i)=>'<button data-a="view" data-id="'+i+'" class="'+(ix===i?'on':'')+'">'+(i?'':icon('cube'))+t+'</button>').join('');
 }
 function palette(){
@@ -688,13 +796,21 @@ function field(key,label,value,lo,hi,step=.1){
 }
 const grid=keys=>'<div class="grid">'+keys.map(k=>field(k,names[k],s[k],...ranges[k],k==="divider"?.05:.1)).join('')+'</div>';
 function rowFields(r,i){
- let mixed=r.widths.some(v=>v!==r.widths[0]),open=expanded.has(i)||mixed;
+ const mixed=r.widths.some(v=>v!==r.widths[0]),split=r.splits?.some(Boolean),open=expanded.has(i)||mixed||split;
+ const cells=open?r.widths.map((w,j)=>{
+  let sub=r.splits?.[j],id=i+'.'+j;
+  return '<div class="column"><div class="between">'+field('cell.'+id,'Spalte '+(j+1)+' · Breite',w,4,400)+'<button class="border" data-a="split" data-id="'+i+'" data-col="'+j+'">'+(sub?'Vereinen':'Unterteilen')+'</button></div>'+
+   (sub?'<div class="grid">'+field('frontPart.'+id,'Tiefe vorne',sub.front,4,400)+field('parts.'+id,'Fächer hinten',sub.parts,1,12,1)+'</div><small data-part="'+id+'"></small>':'')+'</div>'
+ }).join(''):'';
  let buttons=btn('up','up','Nach vorne',i,!i)+btn('down','down','Nach hinten',i,i===s.rows.length-1)+btn('duplicate','copy','Reihe duplizieren',i,s.rows.length>=12)+btn('remove','trash','Reihe löschen',i,s.rows.length===1);
- return '<div class="card"><div class="between"><div class="row"><span class="index">'+(i+1)+'</span><h3>Reihe '+(i+1)+'</h3><span class="hint">'+(!i?'vorne':i===s.rows.length-1?'hinten':'')+'</span></div><div class="tools">'+buttons+'</div></div><div class="grid cells">'+field('count.'+i,'Anzahl',r.widths.length,1,30,1)+(mixed||open?'<label>Breite<input disabled value="Einzeln"></label>':field('width.'+i,'Breite',r.widths[0],4,400))+field('depth.'+i,'Tiefe',r.d,4,400)+'</div><button class="link" data-a="expand" data-id="'+i+'">'+icon(mixed?'sliders':open?'up':'down')+(mixed?'Breiten angleichen':open?'Einzelbreiten schließen':'Breiten einzeln ändern')+'</button>'+(open?'<div class="grid smallgrid">'+r.widths.map((w,j)=>field('cell.'+i+'.'+j,'Fach '+(j+1),w,4,400)).join('')+'</div>'+(mixed?'<small>Angleichen übernimmt die Breite von Fach 1.</small>':''):'')+'</div>';
+ return '<div class="card"><div class="between"><div class="row"><span class="index">'+(i+1)+'</span><h3>Reihe '+(i+1)+'</h3><span class="hint">'+(!i?'vorne':i===s.rows.length-1?'hinten':'')+'</span></div><div class="tools">'+buttons+'</div></div><div class="grid cells">'+field('count.'+i,split?'Spalten':'Anzahl',r.widths.length,1,30,1)+(open?'<label>Breite<input disabled value="Einzeln"></label>':field('width.'+i,'Breite',r.widths[0],4,400))+field('depth.'+i,'Tiefe',r.d,4,400)+'</div>'+
+ ('<button '+(split&&!mixed?'hidden ':'')+'class="link" data-a="expand" data-id="'+i+'">'+icon(mixed?'sliders':open?'up':'down')+(mixed?'Breiten angleichen (wie Spalte 1)':open?'Einzelbreiten schließen':'Breiten ändern oder Fach unterteilen')+'</button>')+
+ (split?'<p class="splitHint">Bei geteilten Spalten bleibt vorne ein Fach. Die hinteren Fächer teilen sich den Rest.</p>':'')+cells+'</div>';
 }
 function texture(i){
  let g='<defs><linearGradient id="l'+i+'"><stop stop-color="#aa5532"/><stop offset="0.45" stop-color="#f19b6c"/><stop offset="1" stop-color="#ad542f"/></linearGradient><pattern id="p'+i+'" width="11" height="22" patternUnits="userSpaceOnUse" '+(i===4?'patternTransform="rotate(90)"':'')+'><rect width="11" height="22" fill="url(#l'+i+')"/></pattern></defs>';
  let shape='<rect width="130" height="52" fill="url(#p'+i+')"/>';
+ if(i===8)shape+='<path d="M0 0H130V5H0Z M0 47H130V52H0Z" fill="#ed9562"/>';
  if(i===5)g=g.replace('width="11"','width="21"').replace('width="11"','width="21"').replace('0.45','0.28');
  if(i===6)g=g.replace('0.45','0.2').replace('</linearGradient>','</linearGradient>').replace('offset="1"','offset=".68" stop-color="#df8959"/><stop offset="1"');
  if(i===7)g=g.replace('patternUnits=', 'patternTransform="rotate(18)" patternUnits=');
@@ -702,11 +818,15 @@ function texture(i){
  if(i===3)shape=Array.from({length:24},(_,j)=>'<path d="m'+(j%8*18)+' '+(Math.floor(j/8)*18)+' 9 9 -9 9 -9 -9z" fill="#964724"/><path d="m'+(j%8*18)+' '+(Math.floor(j/8)*18)+' 9 9h-18z" fill="#f3a277"/>').join('');
  return '<svg viewBox="0 0 130 52" preserveAspectRatio="none">'+g+'<rect width="130" height="52" fill="#d87948"/>'+(i?shape:'')+'</svg>'
 }
+function backControl(){
+ return '<label class="check back"><input type="checkbox" id="flatBack" '+(s.flatBack?'checked':'')+'>Glatte Rückseite für Klebestreifen</label>'+
+ (s.flatBack?'<div class="between tape"><small id="tapeArea"></small><button class="link" data-a="rear">Ansehen</button></div>':'')
+}
 function formHTML(){
  if(tab===3)return checkHTML();
  if(tab===0)return '<div class="between"><h3>Reihen & Fächer</h3><small id="count"></small></div><p class="sub">Innenmaße in mm, von vorne nach hinten.</p>'+s.rows.map(rowFields).join('')+'<button class="dash full" data-a="add" '+(s.rows.length===12?'disabled':'')+'>'+icon('plus')+(s.rows.length===12?'Maximum von 12 Reihen erreicht':'Reihe hinzufügen')+'</button><p class="note">Die längste Reihe bestimmt die Breite. Kürzere Reihen werden mittig angeordnet. Wandstärken und Radien findest du unter „Form“.</p>';
  if(tab===1)return '<div class="between"><h3>Oberkante</h3><small>Alle Maße in mm</small></div><p class="sub">Unterschiedliche Höhen ergeben eine Schräge.</p>'+grid(['front','back'])+'<button class="link" data-a="level">Hinterkante auf vordere Höhe setzen</button><div class="line"></div><h3>Wände & Boden</h3><p class="sub">Stärken ohne aufgesetztes Muster</p>'+grid(['wall','divider','bottom'])+'<div class="line"></div><h3>Radien</h3><p class="sub">Mit 0 mm bleibt die jeweilige Kante eckig.</p>'+grid(['outer','inner','foot'])+'<p class="note">Bei großen Außenradien wächst der Rand, damit alle Fächer ihre Innenmaße behalten. Der Bodenradius ist auf die Wandstärke begrenzt. Bei aktiver Druckoptimierung schließt er mit einer Fase ab.</p>';
- return '<h3>Außenwände</h3><p class="sub">Das Relief wird auf allen vier Seiten mitgedruckt.</p><p id="reliefData" class="inline sub"></p><div class="grid">'+patterns.map((p,i)=>'<button class="pattern '+(i===s.pattern?'on':'')+'" data-a="pattern" data-id="'+i+'">'+texture(i)+p+'</button>').join('')+'</div>'+(s.pattern?'<div class="line"></div><h3>Relief in mm</h3><p class="sub">Der Abstand wird an die Seitenlänge angepasst.</p>'+grid(['pitch','relief']):'')+'<p class="note">Das Muster vergrößert die Außenmaße. Die Farbe gilt für Vorschau und Bilder. STL enthält nur die Geometrie.</p>'
+ return '<h3>Außenwände</h3>'+backControl()+'<p id="reliefData" class="inline sub"></p><div class="grid">'+patterns.map((p,i)=>'<button class="pattern '+(i===s.pattern?'on':'')+'" data-a="pattern" data-id="'+i+'">'+texture(i)+p+'</button>').join('')+'</div>'+(s.pattern?'<div class="line"></div><h3>Relief in mm</h3><p class="sub">Der Abstand wird an die Seitenlänge angepasst.</p>'+grid(['pitch','relief'])+(s.pattern===8?'<div class="group">'+field('band','Leistenhöhe oben und unten',s.band??4,1,20)+'</div><p class="sub">Die Rundrippen folgen den Ecken. Die Leisten schließen das Muster glatt ab.</p>':''):'')+'<p class="note">Das Muster vergrößert die Außenmaße. Die Farbe gilt für Vorschau und Bilder. STL enthält nur die Geometrie.</p>'
 }
 
 const checklist=[
@@ -725,7 +845,7 @@ function studio(){
 }
 function packButton(){return '<div class="line"></div><button class="solid full" data-a="pack">'+icon('zip')+'Modellpaket als ZIP</button><p class="sub">STL, Projekt, deutsche und englische Texte, drei Studiobilder und eine MakerWorld-Checkliste. Für das ZIP werden die Bilder automatisch eingepasst.</p>'}
 function details(){
- return '<label>Einsatzbereich<select id="usage">'+options(['Alltag','Kosmetik','Schreibtisch','Kleinteile'],s.usage)+'</select></label>'+choices(['Deutsch','English'],'language',en)+describe(s,m,en).map((text,i)=>'<div class="boxtext"><div class="between"><h3>'+['Modellname','Beschreibung','Tags für MakerWorld','Hashtags'][i]+'</h3>'+btn('copy','copy','Kopieren',i)+'</div><textarea aria-label="'+['Modellname','Beschreibung','Tags','Hashtags'][i]+'" readonly rows="'+[2,8,3,3][i]+'">'+text+'</textarea></div>').join('')+'<button class="full border group" data-a="txt">'+icon('text')+'Texte speichern</button>'+packButton()+'<h3>MakerWorld-Checkliste</h3><p class="sub">Manuelle Schritte vor dem Upload</p>'+checklist.map((t,i)=>'<label class="check"><input type="checkbox" data-mark="'+i+'" '+(checks.has(i)?'checked':'')+'>'+t+'</label>').join('')+'<p class="note">Die aktuelle Uploadmaske ist maßgeblich. Eine STL enthält kein Druckprofil. Es werden keine Daten übertragen.</p>'
+ return '<label>Einsatzbereich<select id="usage">'+options(['Alltag','Kosmetik','Schreibtisch','Kleinteile','Bad & Schrank'],s.usage)+'</select></label>'+choices(['Deutsch','English'],'language',en)+describe(s,m,en).map((text,i)=>'<div class="boxtext"><div class="between"><h3>'+['Modellname','Beschreibung','Tags für MakerWorld','Hashtags'][i]+'</h3>'+btn('copy','copy','Kopieren',i)+'</div><textarea aria-label="'+['Modellname','Beschreibung','Tags','Hashtags'][i]+'" readonly rows="'+[2,8,3,3][i]+'">'+text+'</textarea></div>').join('')+'<button class="full border group" data-a="txt">'+icon('text')+'Texte speichern</button>'+packButton()+'<h3>MakerWorld-Checkliste</h3><p class="sub">Manuelle Schritte vor dem Upload</p>'+checklist.map((t,i)=>'<label class="check"><input type="checkbox" data-mark="'+i+'" '+(checks.has(i)?'checked':'')+'>'+t+'</label>').join('')+'<p class="note">Die aktuelle Uploadmaske ist maßgeblich. Eine STL enthält kein Druckprofil. Es werden keine Daten übertragen.</p>'
 }
 function show(reset=false){
  const scroll=reset?0:editor.scrollTop,side=$('.side'),pos=reset?0:side.scrollTop;
@@ -750,6 +870,8 @@ function update(next,key='',redraw=true){
  }
  return true
 }
+// Keep the initial row while a multi-digit count is still being typed.
+const countDrafts=new WeakMap();
 function edit(){
  const n=copy(s);
  try{
@@ -757,7 +879,17 @@ function edit(){
    let [k,i,j]=el.dataset.key.split('.'),v=el.valueAsNumber,r=n.rows[i];
    const units=v/Number(el.step);
    if(!Number.isFinite(v)||v<Number(el.min)||v>Number(el.max)||abs(units-round(units))>1e-6)throw Error(el.parentNode.firstChild.textContent+' zwischen '+el.min+' und '+el.max+' eingeben, '+(el.step==='1'?'nur ganze Zahlen.':'Schrittweite '+fmt(+el.step)+' mm.'));
-   if(k==='count'){while(r.widths.length<v)r.widths.push(r.widths.at(-1));r.widths.length=v}
+   if(k==='count'){
+    if(el===document.activeElement){
+     if(!countDrafts.has(el))countDrafts.set(el,copy(r));
+     r=n.rows[i]=copy(countDrafts.get(el))
+    }
+    while(r.widths.length<v)r.widths.push(r.widths.at(-1));r.widths.length=v;
+    if(r.splits){while(r.splits.length<v)r.splits.push(null);r.splits.length=v;if(!r.splits.some(Boolean))delete r.splits}
+   }
+   else if(k==='parts'||k==='frontPart'){
+    if(r.splits?.[j])r.splits[j][k==='parts'?'parts':'front']=v
+   }
    else if(k==='width')r.widths.fill(v);
    else if(k==='depth')r.d=v;
    else if(k==='cell'){if(+j<r.widths.length)r.widths[j]=v}
@@ -777,25 +909,26 @@ document.addEventListener('change',async e=>{
   if(!invalid){
    let [k,i]=el.dataset.key.split('.');
    if(k==='cell'){
-    let mixed=s.rows[i].widths.some(w=>w!==s.rows[i].widths[0]);
-    el.closest('.card').querySelector('.link').innerHTML=icon('sliders')+(mixed?'Breiten angleichen (wie Fach 1)':'Einzelbreiten schließen');
+    let row=s.rows[i],mixed=row.widths.some(w=>w!==row.widths[0]);
+    const toggle=el.closest('.card').querySelector('[data-a="expand"]');
+    if(toggle)toggle.hidden=!!row.splits?.some(Boolean)&&!mixed;
+    if(toggle)toggle.innerHTML=icon('sliders')+(mixed?'Breiten angleichen (wie Spalte 1)':'Einzelbreiten schließen');
+    expanded.add(+i)
    }
    if(k==='count'&&changedCount){
-    let target=el.closest('.card').querySelector('.smallgrid');
-    if(target){
-     let n=s.rows[i].widths;
-     if(target.children.length!==n.length){
-      while(target.children.length>n.length)target.lastChild.remove();
-      for(let j=target.children.length;j<n.length;j++)target.insertAdjacentHTML('beforeend',field('cell.'+i+'.'+j,'Fach '+(j+1),n[j],4,400))
-     }
-    }
-    changedCount=false
+    countDrafts.delete(el);
+    const card=el.closest('.card'),focus=el===document.activeElement;
+    if(card.querySelector('.column'))expanded.add(+i);
+    card.outerHTML=rowFields(s.rows[i],+i);
+    if(focus)$('[data-key="count.'+i+'"]').focus({preventScroll:true});
+    changedCount=false;updateStatus()
    }
   }
   return
  }
  if(el.dataset.mark!==undefined){let i=+el.dataset.mark;el.checked?checks.add(i):checks.delete(i);return}
- if(invalid){notice('Bitte zuerst die markierte Eingabe korrigieren.');if(el.id==='preset')el.value='-1';return}
+ if(invalid){notice('Bitte zuerst die markierte Eingabe korrigieren.');if(el.id==='preset')el.value='-1';if(el.id==='flatBack')el.checked=!!s.flatBack;return}
+ if(el.id==='flatBack'){update({...s,flatBack:el.checked});return}
  if(el.id==='machine'){setDevice({...device,name:el.value});return}
  if(el.id==='gap'){setDevice({...device,gap:v});return}
  if(el.id==='loadMachine'){
@@ -807,7 +940,7 @@ document.addEventListener('change',async e=>{
   }catch{notice('Kein passendes Profil. Auswahl erhalten. Bambu-Studio-3MF bis 40 MB oder Maschinen-JSON bis 1 MB wählen.')}
   return
  }
- if(el.id==='preset'&&v>=0){expanded.clear();cam=hero();if(update(copy(presets[v]),'',false))show(true)}
+ if(el.id==='preset'&&v>=0){expanded.clear();cam=studioView(presets[v]);if(update(copy(presets[v]),'',false))show(true)}
  if(el.id==='tip'){
   let layer=min(s.layer,allowedLayers(v).at(-1));if(layer!==s.layer)notice('Schichthöhe für diese Düse auf '+fmt(layer)+' mm angepasst.');
   update({...s,tip:v,layer})
@@ -822,7 +955,7 @@ document.addEventListener('change',async e=>{
   try{
    if(file.size>50000)throw Error('Datei ist zu groß.');
    const next=parseProject(await file.text());if(!update(next,"",false)){showError();throw Error("Modell ungültig.")}
-   expanded.clear();saved=serialize(next);page=tab=0;cam=hero();show(true);notice('Projekt geöffnet. Rückgängig führt zum vorherigen Entwurf.')
+   expanded.clear();saved=serialize(next);page=tab=0;cam=studioView(next);show(true);notice('Projekt geöffnet. Rückgängig führt zum vorherigen Entwurf.')
   }catch{notice('Ungültiges Projekt. Entwurf erhalten. Bitte eine BoxCraft-JSON-Datei öffnen.')}
  }
 });
@@ -855,7 +988,7 @@ async function output(kind){
   if(kind==='png')download(name+'_'+formats[format].join('x')+'.png',await png(cam,format));
   if(kind==='pack'){
    let files={'Modell.stl':stl(m),'Projekt.json':fflate.strToU8(serialize(s)),'Deutsch.txt':fflate.strToU8(txt(false)),'English.txt':fflate.strToU8(txt(true)),'MakerWorld.txt':fflate.strToU8(checklist.map(t=>'[ ] '+t).join('\n\n'))};
-   const shots=[['01_Studio_4x3',hero(),0],['02_Ansicht_3x4',{angle:-.92,elev:.72,zoom:1.04},1],['03_Oben_1x1',cameras[1],2]];
+   const shots=[['01_Studio_4x3',studioView(s),0],['02_Ansicht_3x4',{angle:-.92,elev:.72,zoom:1.04},1],['03_Oben_1x1',cameras[1],2]];
    for(let [i,[key,c,j]] of shots.entries()){
     progress('Studiobild '+(i+1)+' von 3 …');await pause();files[key+'.png']=new Uint8Array(await (await png(c,j)).arrayBuffer())
    }
@@ -878,9 +1011,10 @@ document.addEventListener('click',async e=>{
  lastEdit='';
  if(a==='restore'){show();return}
  if(a==='undo'||a==='redo'){historyMove(a==='undo');return}
+ if(a==='rear'){cam={angle:PI,elev:.13,zoom:1};changeView(a);return}
  if(['view','plus','minus','fit','camera'].includes(a)){
-  if(a==='view')cam=copy(cameras[i]);
-  if(a==='camera')cam=[hero(),{angle:-.66,elev:.62,zoom:1},{angle:.38,elev:.33,zoom:1.55}][i];
+  if(a==='view')cam=i?copy(cameras[i]):studioView(s);
+  if(a==='camera')cam=[studioView(s),{angle:-.66,elev:.62,zoom:1},{angle:.38,elev:.33,zoom:1.55}][i];
   changeView(a);return
  }
  if(invalid){notice('Bitte zuerst die Eingabe korrigieren oder zurücksetzen.');return}
@@ -896,6 +1030,18 @@ document.addEventListener('click',async e=>{
  if(a==='tab'){tab=i;show(true);return}
  if(a==='language'){en=i;show();return}
  if(a==='color'){update({...s,color:colors[i]},'color');return}
+ if(a==='split'){
+  const r=rows[i],j=+button.dataset.col;
+  if(!r.splits)r.splits=r.widths.map(()=>null);
+  if(r.splits[j])r.splits[j]=null;
+  else{
+   const minDim=max(4,s.inner*2+.1);
+   if(Math.floor((r.d-s.divider)*5+1e-8)/10<minDim-1e-8){notice('Reihe auf mindestens '+fmt(ceil((minDim*2+s.divider)*10)/10)+' mm vertiefen oder Innenradius verkleinern.');return}
+   r.splits[j]={front:Math.floor((r.d-s.divider)*5+1e-8)/10,parts:r.widths[j]>=minDim*2+s.divider?2:1}
+  }
+  if(!r.splits.some(Boolean))delete r.splits;
+  expanded.add(i);update(next);return
+ }
  if(a==='expand'){
   let w=rows[i].widths;
   if(w.some(x=>x!==w[0])){w.fill(w[0]);expanded.delete(i);update(next)}
@@ -939,7 +1085,7 @@ document.addEventListener('keydown',e=>{
  else if(k==='arrowright')cam.angle+=.13;
  else if(k==='arrowup')cam.elev=min(PI/2,cam.elev+.13);
  else if(k==='arrowdown')cam.elev=max(-PI/2,cam.elev-.13);
- else if(k==='0')cam=hero();
+ else if(k==='0')cam=studioView(s);
  else if(!['+','-','='].includes(k))return;
  e.preventDefault();changeView(k==='-'?'minus':k==='+'||k==='='?'plus':'')
 });

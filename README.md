@@ -1,8 +1,19 @@
-# BoxCraft 3D · 1.2
+# BoxCraft 3D · 1.3
 
 [BoxCraft online öffnen](https://christian1binder.github.io/BoxCraft/)
 
 BoxCraft entwirft offene Organizer nach Maß. Die Vorschau und der STL-Export verwenden dieselben Dreiecke. Alle Berechnungen laufen lokal im Browser.
+
+## Badablage mit fünf Fächern
+
+[Vorlage direkt öffnen](https://christian1binder.github.io/BoxCraft/#badablage) oder **Badablage · 5 Fächer** im Menü auswählen. Die Beispielmaße sind frei gewählt. Die Außenmaße betragen rund 209,52 × 68,32 × 54 mm.
+
+- **Fächer** → **Breiten ändern oder Fach unterteilen** → **Unterteilen** teilt eine Spalte in ein vorderes und ein bis zwölf hintere Fächer. Die Tiefe vorne und die Anzahl hinten sind einstellbar. Die berechneten Innenmaße stehen darunter. In der Vorlage sind das hinten je 21,2 × 21,4 mm. **Vereinen** entfernt diese Unterteilung.
+- **Muster** → **Rundrippen** führt die Rippen um die Ecken. Musterabstand, Relief und Höhe der beiden Abschlussleisten sind einstellbar. Auch eine schräge Oberkante ist möglich.
+- **Glatte Rückseite für Klebestreifen** unter **Muster** hält den geraden Teil der Rückwand frei. **Ansehen** dreht das Modell zur Rückseite. Die Vorlage bietet rund 189,52 × 53,2 mm ebene Fläche. Für eine frei stehende Variante mit umlaufenden Rippen das Häkchen entfernen.
+- Die neuen Einstellungen werden in der Projektdatei gespeichert. Projekte mit Unterteilungen oder Klebefläche in BoxCraft 1.3 oder neuer bearbeiten. Ältere Versionen kennen diese Optionen nicht.
+
+Die Vorlage wurde in Bambu Studio 02.09.02.65 für den P1S mit Bambu PLA Basic, 0,4-mm-Düse und 0,20-mm-Schichten ohne Stützen geslicet. Die Schätzung beträgt 123,95 g und 3 h 18 min. Ein physischer Druck sowie Klebe- und Belastungstests stehen aus.
 
 ## Loslegen
 
@@ -10,7 +21,7 @@ BoxCraft entwirft offene Organizer nach Maß. Die Vorschau und der STL-Export ve
 
 1. Oben den **Drucker** auswählen und unter **Entwurf** eine Vorlage wählen. Die Reihen beginnen vorne. Breite und Tiefe sind freie Innenmaße in Millimetern. Pro Reihe lassen sich die Breiten auch einzeln ändern.
 2. Unter **Form** die Höhen vorne und hinten setzen. Gleiche Werte ergeben eine waagerechte Oberkante. Große Außenradien können die Grundfläche vergrößern.
-3. Unter **Muster** zwischen Glatt, Rillen, Wellen, Rauten, Querlinien, Muscheln, Plissee und Drall wählen. Das Relief zählt zu den Außenmaßen.
+3. Unter **Muster** zwischen Glatt, Rillen, Wellen, Rauten, Querlinien, Muscheln, Plissee, Drall und Rundrippen wählen. Das Relief zählt zu den Außenmaßen.
 4. Unter **Druck** die Düse und Schichthöhe einstellen. Den Rand pro Seite einstellen und die Platzierung in der Plattenvorschau prüfen.
 5. Als STL exportieren und im Slicer kontrollieren. Für die spätere Bearbeitung das Projekt als JSON speichern.
 
